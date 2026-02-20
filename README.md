@@ -1,37 +1,104 @@
 # Producer.ai Archiver
 
-This is a standalone backup script that uses Playwright to automatically log into Producer.ai and download your entire library (M4A audio, cover images, and all generated metadata).
+Emergency backup tool for Producer.ai — downloads your **entire music library** including M4A audio, cover art, and all metadata (lyrics, prompts, generation settings, seeds, etc.).
+
+Built with Playwright for browser automation. Resumes on crash and skips already-downloaded songs.
 
 ## Prerequisites
-1. You must have [Node.js](https://nodejs.org/) installed (version 18+ recommended).
-2. It's recommended to have a stable internet connection.
+
+- [Node.js](https://nodejs.org/) 18+ installed
+- A Producer.ai account with songs in your library
 
 ## Installation
-Open your terminal or command prompt in this directory, and run:
 
 ```bash
+# Install dependencies
 npm install
+
+# Install the Chromium browser binary (required, one-time)
+npx playwright install chromium
 ```
 
-This will install the requirements (Playwright for browser automation, and p-queue for concurrent downloading) and download the necessary browser binaries.
-
 ## Usage
-Simply run the archiver script:
+
+### First Run (Login Required)
+
+```bash
+node archiver.mjs --headful
+```
+
+1. A Chromium browser window will open and navigate to Producer.ai
+2. **Log in** with your account in the browser window
+3. Once you see your song library, open a **separate terminal** and run:
+   ```bash
+   touch producer_login_ready
+   ```
+4. The script will save your session and begin archiving
+
+### Subsequent Runs
 
 ```bash
 node archiver.mjs
 ```
 
-### What happens when you run it?
-1. The script will open a visible Chromium browser window and navigate to Producer.ai.
-2. It will wait for you to log in. **Once you log in**, it will save your session cookies locally to `producer_auth.json` so you don't have to log in on subsequent runs.
-3. It will scan your entire "My Songs" library using their API.
-4. It will save the library manifest to `producer_backup/producer_manifest.json`.
-5. It will begin downloading all your tracks (Audio, Image, and a clean `meta.json` with all tags, prompts, lyrics, and metadata) into `producer_backup/`.
+Uses the saved session from `producer_auth.json`. If the session has expired, it will tell you to re-run with `--headful`.
 
-The script runs concurrently. If the script crashes or you need to stop it, you can simply run `node archiver.mjs` again. It will skip over already fully downloaded songs and pick up right where it left off!
+### Resume / Skip Harvest
 
-## Notes
-- To force a fresh login, delete the `producer_auth.json` file.
-- The `producer_backup` folder will be created in the same folder where you placed this script.
-- Do not share your `producer_auth.json` file with anyone once created, as it contains your authentication cookies.
+```bash
+node archiver.mjs --skip-harvest
+```
+
+Skips re-scanning your library and goes straight to downloading any missing files from the existing manifest. Useful when resuming after a crash.
+
+## What Gets Downloaded
+
+Each song gets its own folder inside `producer_backup/`:
+
+```
+producer_backup/
+├── 00/
+│   └── 00632f86-..._Song Title/
+│       ├── audio.m4a        # Audio file
+│       ├── image.jpg        # Cover art
+│       └── meta.json        # All metadata
+├── 01/
+│   └── ...
+└── ff/
+```
+
+### Metadata includes:
+- **Title**, creation date, duration, source URL
+- **Lyrics** (plain text with section headers)
+- **Sound/Prompt** — the full generation prompt and tags
+- **Generation data** — model version, seed, conditions, transform type
+- **Stats** — play count, favorite count
+- **Parent song ID** — for remixes, covers, and vocal swaps
+- **Raw API data** — complete API response as an escape hatch
+
+## Resumability
+
+The script is fully resumable:
+- `producer_manifest.json` — tracks all discovered songs
+- `completion.json` — tracks which songs have been fully downloaded
+- If the script crashes or you stop it, just run it again — it picks up where it left off
+
+## Session Security
+
+- `producer_auth.json` contains your login session cookies
+- **Never share** this file or commit it to Git
+- To force a fresh login, delete it and re-run with `--headful`
+
+## Known Limitations
+
+- **M4A only** — WAV/MP3 downloads require per-song API calls which would significantly slow down large archives
+- Some songs may return HTTP 404 if they failed to generate or were purged by Producer.ai
+- Sessions expire after a few hours; re-run with `--headful` to refresh
+
+## Technical Details
+
+See [TECHNICAL_REFERENCE.md](./TECHNICAL_REFERENCE.md) for in-depth documentation on the architecture, authentication flow, API endpoints, and known issues.
+
+---
+
+Made with ❤️ for preserving your AI music creations
