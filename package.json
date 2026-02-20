@@ -1,0 +1,14 @@
+{
+  "name": "producer-ai-archiver",
+  "version": "1.0.0",
+  "description": "Standalone Producer.ai music and metadata archiver",
+  "main": "archiver.mjs",
+  "type": "module",
+  "scripts": {
+    "start": "node archiver.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.50.1",
+    "p-queue": "^8.1.0"
+  }
+}
